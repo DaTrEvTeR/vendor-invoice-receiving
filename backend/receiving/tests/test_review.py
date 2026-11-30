@@ -122,6 +122,29 @@ def test_changing_the_po_rederives_the_lines_and_revert_restores_them(ingest):
     assert line(invoice, 1).po_line is not None
 
 
+def test_the_vendor_named_on_the_invoice_is_compared_exactly_with_the_pos_vendor(ingest):
+    """No normalization (R10): inv_02's 'LLC' needs a person to accept it; the exact name raises nothing."""
+    assert ingest("inv_02.json").issues.get(code="VENDOR_NAME_MISMATCH").kind == "soft"
+
+    exact = sample_bytes("inv_02.json").replace(b"Studio LLC", b"Studio").replace(b"MBS-2026-0417", b"MBS-2026-0418")
+    assert not ingest("inv_02.json", exact).issues.filter(code="VENDOR_NAME_MISMATCH").exists()
+
+
+def test_an_invoice_from_another_known_vendor_blocks_until_that_vendors_po_is_chosen(ingest):
+    """inv_02 renamed to Thistlewood (V01) while it still references Meridian's PO-2026-034 (V04)."""
+    data = sample_bytes("inv_02.json").replace(b"Meridian Bridal Studio LLC", b"Thistlewood Fine Chains")
+    invoice = ingest("inv_02.json", data)
+    issue = invoice.issues.get(code="VENDOR_NAME_MISMATCH")
+    assert (issue.kind, "(V01)" in issue.message) == ("hard", True)
+    with pytest.raises(CannotApprove):
+        approve(invoice.pk, "staff", accept_discrepancies=True)
+
+    edit_invoice(invoice.pk, "staff", {"purchase_order": PurchaseOrder.objects.get(pk="PO-2026-031")})
+    invoice.refresh_from_db()
+    assert invoice.vendor_id == "V01"
+    assert not invoice.issues.filter(code="VENDOR_NAME_MISMATCH").exists()
+
+
 def test_an_edit_cannot_turn_an_invoice_into_a_second_live_copy(ingest):
     """Changing vendor and number to those of a live invoice is refused, and nothing is changed."""
     ingest("inv_01.json")

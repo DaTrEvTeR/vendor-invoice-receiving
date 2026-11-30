@@ -43,11 +43,6 @@ class RawValue[T]:
     value: T | None = None
 
     @property
-    def is_blank(self) -> bool:
-        """The field exists in the format but holds no text."""
-        return self.raw is not None and not self.raw.strip()
-
-    @property
     def unparsed(self) -> bool:
         """The field has text that could not be read unambiguously."""
         return self.raw is not None and bool(self.raw.strip()) and self.value is None

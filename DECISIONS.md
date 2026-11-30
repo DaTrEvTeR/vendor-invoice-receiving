@@ -79,8 +79,8 @@ The system receives on its own only when every issue is info. Decisions apply to
 | Kind | Effect | Examples |
 | --- | --- | --- |
 | terminal | Can never be received | MEMO, CREDIT_MEMO (`inv_05`, `inv_11`); an unrecognized file |
-| hard | Fix the interpretation first | unmapped item code (`inv_06`), unknown unit `PR` (`inv_07`), missing certificate (`inv_09`), unreadable value, vendor not found, PO not found or of another vendor |
-| soft | Approve only with explicit acceptance, which is audited | price ≠ PO (`inv_08`, `inv_10`), totals (`inv_02`), short shipment without a matching backorder (`inv_10`), over-receipt, not on the PO, no PO, currency ≠ PO, an unconfirmed unit |
+| hard | Fix the interpretation first | unmapped item code (`inv_06`), unknown unit `PR` (`inv_07`), missing certificate (`inv_09`), unreadable value, vendor not found, PO not found or of another vendor, an invoice from another known vendor than the PO's |
+| soft | Approve only with explicit acceptance, which is audited | price ≠ PO (`inv_08`, `inv_10`), totals and a vendor name that is not exactly the PO vendor's (`inv_02`, "LLC"), short shipment without a matching backorder (`inv_10`), over-receipt, not on the PO, no PO, currency ≠ PO, an unconfirmed unit |
 | info | Context only | exact unit conversion, a backorder that explains the shortfall (`inv_04`), no totals in the file, a unit confirmed by the PO price |
 
 - A person corrects only the system's interpretation; the vendor's data never changes.
@@ -94,7 +94,9 @@ The system receives on its own only when every issue is info. Decisions apply to
 - **Format.** The layout whose fields match exactly. Values are read only in that layout's notation;
   anything else stays unread and a person enters it.
 - **Vendor.** From the PO, by exact PO number. Without a PO, an exact name match; otherwise a person
-  chooses.
+  chooses. A vendor name on the invoice is compared with the PO vendor's name as is: another known
+  vendor's name blocks until a PO of that vendor is chosen, and any other difference (`inv_02`, "LLC")
+  needs a person to accept it. CSV formats carry no vendor name, so nothing is compared.
 - **SKU.** From the vendor item-code map, by exact (vendor, code). There are no suggestions by similar
   description.
 - **Unit.** Exact aliases plus the format's own words, converted exactly to the SKU's unit. A missing
@@ -201,7 +203,9 @@ stage and committed it myself. Where I corrected or rejected its output:
   `difflib`. I replaced both with a strict parser registry, an `ERROR` alert when a vendor changes a
   field, and exact maps.
 - **Vendor.** It combined loose vendor signals, including a normalized name. I took the vendor from the
-  PO instead.
+  PO instead. After that, its code never compared the vendor name in the file with the PO's vendor. I
+  caught this in the final review and added an exact check: another known vendor's name blocks the
+  invoice, and any other difference (`inv_02`, "LLC") needs a person to accept it.
 - **Partial shipments and currency.**
   - It treated any short shipment as information; I made that so only when an extracted backorder
     explains it exactly.
