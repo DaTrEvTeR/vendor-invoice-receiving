@@ -188,6 +188,7 @@ def test_bytes_that_are_not_utf8_are_not_parsed(caplog):
     with pytest.raises(ExtractionError) as error:
         extract(source("inv_06.csv", data))
     assert error.value.code == DECODE_FAILED
+    assert DECODE_FAILED in error_messages(caplog)
 
 
 def test_registry_refuses_duplicate_keys_and_tries_higher_priority_first(monkeypatch):

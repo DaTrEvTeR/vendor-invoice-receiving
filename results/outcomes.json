@@ -28,7 +28,7 @@
     {
       "file": "inv_02.json",
       "status": "needs_review",
-      "notes": "Needs review. Header totals do not reconcile: lines sum to 2750.00, invoice subtotal is 2800.00.",
+      "notes": "Needs review. The invoice names the vendor 'Meridian Bridal Studio LLC', but PO-2026-034 belongs to V04 'Meridian Bridal Studio'; accept only if it is the same vendor. Header totals do not reconcile: lines sum to 2750.00, invoice subtotal is 2800.00.",
       "received_lines": []
     },
     {

@@ -14,7 +14,7 @@ from typing import Any
 from .decimals import money, plain
 from .extraction.types import DocumentType, LineType
 from .matching import backorder_in_catalog_unit, convert_to_catalog, decimal_of, has_text, unit_given, unit_of
-from .models import AuditEvent, Invoice, InvoiceLine, Issue, SerialUnit
+from .models import AuditEvent, Invoice, InvoiceLine, Issue, PurchaseOrder, SerialUnit, Vendor
 from .units import GRAMS_PER_UNIT
 
 Kind = Issue.Kind
@@ -115,7 +115,7 @@ def check_header_values(invoice: Invoice) -> Iterator[Finding]:
 
 
 def check_vendor_and_po(invoice: Invoice) -> Iterator[Finding]:
-    """Vendor (M1), purchase order and currency (R7)."""
+    """Vendor (M1), the vendor's name against the PO's vendor, purchase order and currency (R7)."""
     po = invoice.purchase_order
     if invoice.vendor is None:
         name = invoice.parsed_header.get("vendor_name")
@@ -144,12 +144,39 @@ def check_vendor_and_po(invoice: Invoice) -> Iterator[Finding]:
             Kind.HARD,
             f"{po.po_number} belongs to vendor {po.vendor_id}, but the invoice vendor is {invoice.vendor_id}.",
         )
+    yield from vendor_name_problem(invoice, po)
     if invoice.currency and invoice.currency != po.currency:
         yield Finding(
             "CURRENCY_MISMATCH",
             Kind.SOFT,
             f"Invoice currency {invoice.currency} differs from {po.po_number} currency {po.currency}; "
             "amounts are not converted.",
+        )
+
+
+def vendor_name_problem(invoice: Invoice, po: PurchaseOrder) -> Iterator[Finding]:
+    """The vendor named on the invoice is exactly the PO's vendor; names are compared as is (R10).
+
+    The vendor comes from the PO (M1), so the name the vendor wrote is its own check. A
+    format without a vendor name has nothing to compare.
+    """
+    name = invoice.parsed_header.get("vendor_name")
+    if not name or name == po.vendor.name:
+        return
+    others = sorted(Vendor.objects.filter(name=name).exclude(pk=po.vendor_id).values_list("pk", flat=True))
+    if others:
+        yield Finding(
+            "VENDOR_NAME_MISMATCH",
+            Kind.HARD,
+            f"The invoice is from '{name}' ({', '.join(others)}), but {po.po_number} belongs to {po.vendor_id} "
+            f"'{po.vendor.name}'; choose a purchase order of the invoice's vendor, or reject the invoice.",
+        )
+    else:
+        yield Finding(
+            "VENDOR_NAME_MISMATCH",
+            Kind.SOFT,
+            f"The invoice names the vendor '{name}', but {po.po_number} belongs to {po.vendor_id} "
+            f"'{po.vendor.name}'; accept only if it is the same vendor.",
         )
 
 

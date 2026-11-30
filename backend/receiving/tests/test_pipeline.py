@@ -165,12 +165,13 @@ def test_discrepancies_need_explicit_acceptance_and_approval_happens_once(ingest
     invoice = ingest("inv_02.json")
     with pytest.raises(NeedsConfirmation) as error:
         approve(invoice.pk, "staff")
-    assert [f.code for f in error.value.findings] == ["TOTALS_MISMATCH"]
+    assert [f.code for f in error.value.findings] == ["VENDOR_NAME_MISMATCH", "TOTALS_MISMATCH"]
 
     approve(invoice.pk, "staff", accept_discrepancies=True)
     assert on_hand("RNG-1001") == Decimal("10")
     approval = AuditEvent.objects.get(invoice=invoice, action="approved")
-    assert approval.payload["accepted_discrepancies"][0]["code"] == "TOTALS_MISMATCH"
+    accepted = [f["code"] for f in approval.payload["accepted_discrepancies"]]
+    assert accepted == ["VENDOR_NAME_MISMATCH", "TOTALS_MISMATCH"]
 
     with pytest.raises(InvalidTransition):
         approve(invoice.pk, "staff", accept_discrepancies=True)
